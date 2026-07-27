@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/config/app_config.dart';
+import 'core/backend/supabase_provider.dart';
 import 'core/logging/app_logger.dart';
 import 'core/logging/provider_logger.dart';
 
@@ -16,6 +18,21 @@ Future<void> bootstrap(AppConfig config) async {
   final logger = DeveloperAppLogger(
     minimumLevel: config.enableVerboseLogs ? LogLevel.debug : LogLevel.info,
   );
+
+  SupabaseClient? supabaseClient;
+  if (config.hasSupabaseConfig) {
+    final supabase = await Supabase.initialize(
+      url: config.supabaseUrl,
+      publishableKey: config.supabasePublishableKey,
+      debug: config.enableVerboseLogs,
+    );
+    supabaseClient = supabase.client;
+    logger.info('Supabase initialisé', context: {'mode': config.label});
+  } else {
+    logger.warning(
+      'Configuration Supabase absente : mode local de démonstration actif',
+    );
+  }
 
   FlutterError.onError = (details) {
     logger.error(
@@ -52,12 +69,16 @@ Future<void> bootstrap(AppConfig config) async {
 
   await runZonedGuarded(
     () async {
+      final overrides = [
+        appConfigProvider.overrideWithValue(config),
+        appLoggerProvider.overrideWithValue(logger),
+        if (supabaseClient != null)
+          supabaseClientProvider.overrideWithValue(supabaseClient),
+      ];
+
       runApp(
         ProviderScope(
-          overrides: [
-            appConfigProvider.overrideWithValue(config),
-            appLoggerProvider.overrideWithValue(logger),
-          ],
+          overrides: overrides,
           observers: [NexaProviderObserver(logger)],
           child: const NexaApp(),
         ),

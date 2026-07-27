@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/presentation/adaptive_navigation_scaffold.dart';
 import '../../core/presentation/nexa_error_view.dart';
+import '../../features/auth/application/auth_providers.dart';
+import '../../features/auth/presentation/forgot_password_page.dart';
+import '../../features/auth/presentation/login_page.dart';
+import '../../features/auth/presentation/register_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/orders/presentation/orders_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
@@ -15,14 +19,56 @@ abstract final class AppRoutes {
   static const search = '/search';
   static const orders = '/orders';
   static const profile = '/profile';
+  static const login = '/login';
+  static const register = '/register';
+  static const forgotPassword = '/forgot-password';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final config = ref.watch(appConfigProvider);
+  final authNotifier = ref.watch(authRouteNotifierProvider);
   return GoRouter(
     initialLocation: AppRoutes.home,
     debugLogDiagnostics: config.enableVerboseLogs,
+    refreshListenable: authNotifier,
+    redirect: (context, state) {
+      final path = state.uri.path;
+      final isAuthenticated = authNotifier.currentUser != null;
+      final isProtected = path == AppRoutes.orders || path == AppRoutes.profile;
+      final isAuthenticationRoute =
+          path == AppRoutes.login || path == AppRoutes.register;
+
+      if (!isAuthenticated && isProtected) {
+        return Uri(
+          path: AppRoutes.login,
+          queryParameters: {'from': state.uri.toString()},
+        ).toString();
+      }
+
+      if (isAuthenticated && isAuthenticationRoute) {
+        final from = state.uri.queryParameters['from'];
+        return from?.startsWith('/') == true ? from : AppRoutes.profile;
+      }
+
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: AppRoutes.login,
+        name: 'login',
+        builder: (context, state) =>
+            LoginPage(redirectPath: state.uri.queryParameters['from']),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        name: 'register',
+        builder: (context, state) => const RegisterPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordPage(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return AdaptiveNavigationScaffold(navigationShell: navigationShell);

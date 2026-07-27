@@ -6,7 +6,7 @@ maintenable, testable et multi-plateforme.
 
 ## État actuel
 
-Le Sprint 1 fournit :
+Les Sprints 1 et 2 fournissent :
 
 - une architecture `app/core/design_system/features` ;
 - Riverpod et sa génération de code ;
@@ -17,9 +17,15 @@ Le Sprint 1 fournit :
 - la journalisation et la capture d'erreurs ;
 - les états chargement, vide et erreur ;
 - des tests unitaires, widgets et golden.
+- une authentification email/mot de passe ;
+- des routes protégées ;
+- un profil, une photo et plusieurs adresses ;
+- un mode Supabase et un mode local de démonstration ;
+- les migrations et politiques RLS initiales.
 
 Le détail pédagogique est dans
-[`docs/sprint-1-fondation.md`](docs/sprint-1-fondation.md).
+[`docs/sprint-1-fondation.md`](docs/sprint-1-fondation.md) et
+[`docs/sprint-2-identite-profil.md`](docs/sprint-2-identite-profil.md).
 
 ## Lancer Nexa
 
@@ -27,6 +33,17 @@ iOS est la plateforme prioritaire.
 
 ```sh
 flutter run -t lib/main_development.dart -d ios
+```
+
+Sans clés Supabase, ce lancement active le mode local de démonstration.
+
+Avec Supabase :
+
+```sh
+flutter run \
+  -t lib/main_development.dart \
+  --dart-define-from-file=config/development.local.json \
+  -d ios
 ```
 
 Autres environnements :

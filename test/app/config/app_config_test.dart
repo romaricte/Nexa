@@ -21,4 +21,15 @@ void main() {
     expect(AppConfig.production.enableVerboseLogs, isFalse);
     expect(AppConfig.production.environment, AppEnvironment.production);
   });
+
+  test('Supabase reste optionnel sans clé publiable', () {
+    expect(AppConfig.development.hasSupabaseConfig, isFalse);
+
+    final configured = AppConfig.development.copyWith(
+      supabaseUrl: 'https://project.supabase.co',
+      supabasePublishableKey: 'sb_publishable_example',
+    );
+
+    expect(configured.hasSupabaseConfig, isTrue);
+  });
 }
