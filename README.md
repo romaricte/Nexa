@@ -6,7 +6,7 @@ maintenable, testable et multi-plateforme.
 
 ## État actuel
 
-Les Sprints 1 à 4 fournissent :
+Les Sprints 1 à 6 fournissent :
 
 - une architecture `app/core/design_system/features` ;
 - Riverpod et sa génération de code ;
@@ -31,12 +31,19 @@ Les Sprints 1 à 4 fournissent :
 - des filtres, tris et une pagination infinie ;
 - un historique local dédupliqué et effaçable ;
 - des favoris persistants accessibles depuis la recherche et les produits.
+- un panier mono-boutique persistant avec quantités et synchronisation ;
+- des conflits de version, de prix et de stock rendus explicites ;
+- un checkout avec retrait, livraison, adresses et devis serveur ;
+- des commandes idempotentes avec réservation temporaire du stock ;
+- un historique détaillé et une chronologie pilotée par machine à états.
 
 Le détail pédagogique est dans
 [`docs/sprint-1-fondation.md`](docs/sprint-1-fondation.md) et
 [`docs/sprint-2-identite-profil.md`](docs/sprint-2-identite-profil.md), puis
 [`docs/sprint-3-catalogue.md`](docs/sprint-3-catalogue.md) et
-[`docs/sprint-4-recherche-favoris.md`](docs/sprint-4-recherche-favoris.md).
+[`docs/sprint-4-recherche-favoris.md`](docs/sprint-4-recherche-favoris.md),
+[`docs/sprint-5-panier.md`](docs/sprint-5-panier.md) et
+[`docs/sprint-6-checkout-commandes.md`](docs/sprint-6-checkout-commandes.md).
 
 ## Lancer Nexa
 

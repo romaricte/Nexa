@@ -20,6 +20,11 @@ class AdaptiveNavigationScaffold extends StatelessWidget {
       label: 'Recherche',
     ),
     NavigationDestination(
+      icon: Icon(Icons.shopping_bag_outlined),
+      selectedIcon: Icon(Icons.shopping_bag),
+      label: 'Panier',
+    ),
+    NavigationDestination(
       icon: Icon(Icons.receipt_long_outlined),
       selectedIcon: Icon(Icons.receipt_long),
       label: 'Commandes',
