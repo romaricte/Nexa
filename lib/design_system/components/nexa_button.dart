@@ -21,7 +21,22 @@ class NexaButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = icon == null
-        ? Text(label)
+        ? Text(label, textAlign: TextAlign.center)
+        : expand
+        ? Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          )
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [Icon(icon), const SizedBox(width: 8), Text(label)],

@@ -7,6 +7,8 @@ import '../../../design_system/components/nexa_button.dart';
 import '../../../design_system/components/nexa_card.dart';
 import '../../../design_system/components/nexa_status_badge.dart';
 import '../../../design_system/tokens/nexa_spacing.dart';
+import '../../cart/application/cart_providers.dart';
+import '../../cart/domain/cart_models.dart';
 import '../../search/application/search_providers.dart';
 import '../application/catalog_providers.dart';
 import '../domain/catalog_models.dart';
@@ -23,11 +25,13 @@ class ProductPage extends ConsumerStatefulWidget {
 
 class _ProductPageState extends ConsumerState<ProductPage> {
   String? _selectedVariantId;
+  int _quantity = 1;
 
   @override
   Widget build(BuildContext context) {
     final product = ref.watch(productProvider(widget.productId));
     final preferences = ref.watch(searchPreferencesProvider);
+    final cart = ref.watch(cartProvider);
     final isFavorite = preferences.value?.isFavorite(widget.productId) ?? false;
     return NexaPageScaffold(
       title: 'Détail du produit',
@@ -48,10 +52,74 @@ class _ProductPageState extends ConsumerState<ProductPage> {
         data: (snapshot) => _ProductDetails(
           snapshot: snapshot,
           selectedVariantId: _selectedVariantId,
-          onVariantSelected: (id) => setState(() => _selectedVariantId = id),
+          quantity: _quantity,
+          isAdding: cart.isLoading,
+          onVariantSelected: (id) => setState(() {
+            _selectedVariantId = id;
+            _quantity = 1;
+          }),
+          onQuantityChanged: (quantity) => setState(() => _quantity = quantity),
+          onAdd: (variant) =>
+              _addToCart(context, snapshot.data, variant, _quantity),
         ),
       ),
     );
+  }
+
+  Future<void> _addToCart(
+    BuildContext context,
+    Product product,
+    ProductVariant variant,
+    int quantity, {
+    bool replaceDifferentShop = false,
+  }) async {
+    try {
+      await ref
+          .read(cartProvider.notifier)
+          .addItem(
+            product: product,
+            variant: variant,
+            quantity: quantity,
+            replaceDifferentShop: replaceDifferentShop,
+          );
+    } on CartShopConflict catch (conflict) {
+      if (!context.mounted) return;
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Changer de boutique ?'),
+          content: Text(
+            'Votre panier contient des produits de '
+            '${conflict.currentShopName}. Pour ajouter un produit de '
+            '${conflict.requestedShopName}, il faut vider le panier actuel.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Conserver mon panier'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Vider et remplacer'),
+            ),
+          ],
+        ),
+      );
+      if (replace == true && context.mounted) {
+        await _addToCart(
+          context,
+          product,
+          variant,
+          quantity,
+          replaceDifferentShop: true,
+        );
+      }
+    } on CartQuantityFailure catch (failure) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(failure.message)));
+    }
   }
 }
 
@@ -59,12 +127,20 @@ class _ProductDetails extends StatelessWidget {
   const _ProductDetails({
     required this.snapshot,
     required this.selectedVariantId,
+    required this.quantity,
+    required this.isAdding,
     required this.onVariantSelected,
+    required this.onQuantityChanged,
+    required this.onAdd,
   });
 
   final CatalogSnapshot<Product> snapshot;
   final String? selectedVariantId;
+  final int quantity;
+  final bool isAdding;
   final ValueChanged<String> onVariantSelected;
+  final ValueChanged<int> onQuantityChanged;
+  final ValueChanged<ProductVariant> onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -148,21 +224,50 @@ class _ProductDetails extends StatelessWidget {
               ),
             ),
           ),
+          if (selectedVariant != null) ...[
+            const SizedBox(height: NexaSpacing.md),
+            Row(
+              children: [
+                Text(
+                  'Quantité',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Retirer une unité',
+                  onPressed: quantity > 1
+                      ? () => onQuantityChanged(quantity - 1)
+                      : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Text(
+                  '$quantity',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                IconButton(
+                  tooltip: 'Ajouter une unité',
+                  onPressed: quantity < selectedVariant.stockAvailable
+                      ? () => onQuantityChanged(quantity + 1)
+                      : null,
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: NexaSpacing.md),
           SizedBox(
             width: double.infinity,
             child: NexaButton(
               label: selectedVariant == null
                   ? 'Produit indisponible'
+                  : isAdding
+                  ? 'Ajout en cours…'
                   : 'Ajouter au panier',
               icon: Icons.shopping_bag_outlined,
-              onPressed: null,
+              onPressed: selectedVariant == null || isAdding
+                  ? null
+                  : () => onAdd(selectedVariant),
             ),
-          ),
-          const SizedBox(height: NexaSpacing.sm),
-          const Text(
-            'Le bouton est volontairement désactivé : le panier '
-            'mono-boutique sera construit au Sprint 5.',
           ),
         ],
       ),

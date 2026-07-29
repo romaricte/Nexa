@@ -79,4 +79,59 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
+
+  testWidgets('parcourt produit, panier, checkout et commande', (tester) async {
+    tester.view
+      ..physicalSize = const Size(430, 932)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(AppConfig.development),
+          catalogDatabaseProvider.overrideWithValue(database),
+        ],
+        child: const NexaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Saveurs du Mboa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plantain mûr'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Ajouter au panier'));
+    await tester.tap(find.text('Ajouter au panier'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Panier'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total prévisionnel'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Continuer vers le checkout'));
+    await tester.tap(find.text('Continuer vers le checkout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connexion'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('login-email')),
+      'client@nexa.test',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      'mot-de-passe',
+    );
+    await tester.tap(find.text('Se connecter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Devis final'), findsOneWidget);
+    await tester.ensureVisible(find.text('Confirmer la commande'));
+    await tester.tap(find.text('Confirmer la commande'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chronologie'), findsOneWidget);
+    expect(find.text('En attente de paiement'), findsWidgets);
+    expect(find.textContaining('Stock réservé jusqu’à'), findsOneWidget);
+  });
 }

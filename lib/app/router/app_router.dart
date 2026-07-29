@@ -8,9 +8,12 @@ import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/register_page.dart';
+import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
 import '../../features/catalog/presentation/shop_page.dart';
 import '../../features/home/presentation/home_page.dart';
+import '../../features/orders/presentation/checkout_page.dart';
+import '../../features/orders/presentation/order_detail_page.dart';
 import '../../features/orders/presentation/orders_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
 import '../../features/search/presentation/search_page.dart';
@@ -19,6 +22,8 @@ import '../config/app_config.dart';
 abstract final class AppRoutes {
   static const home = '/';
   static const search = '/search';
+  static const cart = '/cart';
+  static const checkout = '/checkout';
   static const orders = '/orders';
   static const profile = '/profile';
   static const login = '/login';
@@ -38,7 +43,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final path = state.uri.path;
       final isAuthenticated = authNotifier.currentUser != null;
-      final isProtected = path == AppRoutes.orders || path == AppRoutes.profile;
+      final isProtected =
+          path == AppRoutes.checkout ||
+          path == AppRoutes.profile ||
+          path == AppRoutes.orders ||
+          path.startsWith('${AppRoutes.orders}/');
       final isAuthenticationRoute =
           path == AppRoutes.login || path == AppRoutes.register;
 
@@ -72,6 +81,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
         builder: (context, state) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.checkout,
+        name: 'checkout',
+        builder: (context, state) => const CheckoutPage(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -114,9 +128,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: AppRoutes.cart,
+                name: 'cart',
+                builder: (context, state) => const CartPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: AppRoutes.orders,
                 name: 'orders',
                 builder: (context, state) => const OrdersPage(),
+                routes: [
+                  GoRoute(
+                    path: ':orderId',
+                    name: 'order-detail',
+                    builder: (context, state) => OrderDetailPage(
+                      orderId: state.pathParameters['orderId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
