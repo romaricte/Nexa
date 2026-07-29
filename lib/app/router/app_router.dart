@@ -8,6 +8,8 @@ import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/register_page.dart';
+import '../../features/catalog/presentation/product_page.dart';
+import '../../features/catalog/presentation/shop_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/orders/presentation/orders_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
@@ -22,6 +24,8 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
+  static const shop = '/shops/:shopId';
+  static const product = '/products/:productId';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -80,6 +84,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.home,
                 name: 'home',
                 builder: (context, state) => const HomePage(),
+                routes: [
+                  GoRoute(
+                    path: 'shops/:shopId',
+                    name: 'shop',
+                    builder: (context, state) =>
+                        ShopPage(shopId: state.pathParameters['shopId']!),
+                  ),
+                  GoRoute(
+                    path: 'products/:productId',
+                    name: 'product',
+                    builder: (context, state) => ProductPage(
+                      productId: state.pathParameters['productId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

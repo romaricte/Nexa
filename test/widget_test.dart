@@ -5,7 +5,9 @@ import 'package:nexa/app/app.dart';
 import 'package:nexa/app/config/app_config.dart';
 
 void main() {
-  testWidgets('affiche la fondation Nexa sur un écran compact', (tester) async {
+  testWidgets('affiche les boutiques Nexa sur un écran compact', (
+    tester,
+  ) async {
     tester.view
       ..physicalSize = const Size(390, 844)
       ..devicePixelRatio = 1;
@@ -19,8 +21,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Fondation du produit'), findsOneWidget);
+    expect(find.text('Boutiques locales'), findsOneWidget);
+    expect(find.text('Saveurs du Mboa'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tester.tap(find.text('Saveurs du Mboa'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Catégories'), findsOneWidget);
+    expect(find.text('Plantain mûr'), findsOneWidget);
+
+    await tester.tap(find.text('Plantain mûr'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choisir une variante'), findsOneWidget);
+    expect(find.text('1 200 FCFA'), findsOneWidget);
 
     await tester.tap(find.text('Recherche'));
     await tester.pumpAndSettle();
