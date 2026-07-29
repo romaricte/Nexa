@@ -5,6 +5,27 @@ import '../../profile/domain/user_profile.dart';
 
 enum FulfillmentType { pickup, delivery }
 
+enum PaymentScenario { success, refused, expired }
+
+extension PaymentScenarioLabel on PaymentScenario {
+  String get label => switch (this) {
+    PaymentScenario.success => 'Succès',
+    PaymentScenario.refused => 'Refus',
+    PaymentScenario.expired => 'Expiration',
+  };
+}
+
+enum PaymentStatus { pending, captured, refused, expired }
+
+extension PaymentStatusLabel on PaymentStatus {
+  String get label => switch (this) {
+    PaymentStatus.pending => 'En attente',
+    PaymentStatus.captured => 'Payé',
+    PaymentStatus.refused => 'Refusé',
+    PaymentStatus.expired => 'Expiré',
+  };
+}
+
 enum OrderStatus {
   draft,
   awaitingPayment,
@@ -189,6 +210,37 @@ class OrderStatusEvent extends Equatable {
   ];
 }
 
+class PaymentAttempt extends Equatable {
+  const PaymentAttempt({
+    required this.id,
+    required this.status,
+    required this.amountMinor,
+    required this.idempotencyKey,
+    required this.createdAt,
+    required this.updatedAt,
+    this.failureReason,
+  });
+
+  final String id;
+  final PaymentStatus status;
+  final int amountMinor;
+  final String idempotencyKey;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String? failureReason;
+
+  @override
+  List<Object?> get props => [
+    id,
+    status,
+    amountMinor,
+    idempotencyKey,
+    createdAt,
+    updatedAt,
+    failureReason,
+  ];
+}
+
 class Order extends Equatable {
   const Order({
     required this.id,
@@ -208,6 +260,7 @@ class Order extends Equatable {
     required this.idempotencyKey,
     this.addressLabel,
     this.formattedAddress,
+    this.payment,
   });
 
   final String id;
@@ -227,6 +280,7 @@ class Order extends Equatable {
   final DateTime updatedAt;
   final DateTime reservationExpiresAt;
   final String idempotencyKey;
+  final PaymentAttempt? payment;
 
   int get itemCount => lines.fold(0, (total, line) => total + line.quantity);
 
@@ -239,6 +293,7 @@ class Order extends Equatable {
     List<OrderStatusEvent>? events,
     int? version,
     DateTime? updatedAt,
+    PaymentAttempt? payment,
   }) {
     return Order(
       id: id,
@@ -258,6 +313,7 @@ class Order extends Equatable {
       updatedAt: updatedAt ?? this.updatedAt,
       reservationExpiresAt: reservationExpiresAt,
       idempotencyKey: idempotencyKey,
+      payment: payment ?? this.payment,
     );
   }
 
@@ -280,6 +336,46 @@ class Order extends Equatable {
     updatedAt,
     reservationExpiresAt,
     idempotencyKey,
+    payment,
+  ];
+}
+
+class StockItem extends Equatable {
+  const StockItem({
+    required this.variantId,
+    required this.productName,
+    required this.variantName,
+    required this.sku,
+    required this.stockOnHand,
+    required this.stockReserved,
+  });
+
+  final String variantId;
+  final String productName;
+  final String variantName;
+  final String sku;
+  final int stockOnHand;
+  final int stockReserved;
+
+  int get stockAvailable => stockOnHand - stockReserved;
+
+  StockItem copyWith({int? stockOnHand, int? stockReserved}) => StockItem(
+    variantId: variantId,
+    productName: productName,
+    variantName: variantName,
+    sku: sku,
+    stockOnHand: stockOnHand ?? this.stockOnHand,
+    stockReserved: stockReserved ?? this.stockReserved,
+  );
+
+  @override
+  List<Object?> get props => [
+    variantId,
+    productName,
+    variantName,
+    sku,
+    stockOnHand,
+    stockReserved,
   ];
 }
 
@@ -305,6 +401,15 @@ class OrderVersionConflict implements Exception {
 
 class CheckoutFailure implements Exception {
   const CheckoutFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class PaymentFailure implements Exception {
+  const PaymentFailure(this.message);
 
   final String message;
 

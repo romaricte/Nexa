@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/presentation/async_value_view.dart';
 import '../../../core/presentation/nexa_page_scaffold.dart';
@@ -113,6 +114,38 @@ class _OrderDetails extends ConsumerWidget {
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: NexaSpacing.md),
+        NexaCard(
+          child: Row(
+            children: [
+              Icon(
+                order.payment?.status == PaymentStatus.captured
+                    ? Icons.verified_outlined
+                    : Icons.payments_outlined,
+              ),
+              const SizedBox(width: NexaSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Paiement',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(order.payment?.status.label ?? 'À effectuer'),
+                    if (order.payment?.failureReason case final reason?)
+                      Text(reason),
+                  ],
+                ),
+              ),
+              if (order.status == OrderStatus.awaitingPayment)
+                NexaButton(
+                  label: 'Payer',
+                  onPressed: () => context.go('/orders/${order.id}/payment'),
+                ),
             ],
           ),
         ),

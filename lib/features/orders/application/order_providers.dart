@@ -32,6 +32,24 @@ final orderProvider = FutureProvider.family<Order, String>((ref, orderId) {
   return ref.watch(orderRepositoryProvider).getOrder(orderId);
 }, name: 'orderProvider');
 
+final merchantShopIdProvider = FutureProvider<String>((ref) async {
+  final shops = await ref.watch(orderRepositoryProvider).getManagedShopIds();
+  if (shops.isEmpty) {
+    throw StateError('Aucune boutique n’est associée à ce compte.');
+  }
+  return shops.first;
+}, name: 'merchantShopIdProvider');
+
+final merchantOrdersProvider = StreamProvider<List<Order>>((ref) async* {
+  final shopId = await ref.watch(merchantShopIdProvider.future);
+  yield* ref.watch(orderRepositoryProvider).watchMerchantOrders(shopId);
+}, name: 'merchantOrdersProvider');
+
+final merchantStockProvider = FutureProvider<List<StockItem>>((ref) async {
+  final shopId = await ref.watch(merchantShopIdProvider.future);
+  return ref.watch(orderRepositoryProvider).getStock(shopId);
+}, name: 'merchantStockProvider');
+
 Future<AuthUser> _requireUser(Ref ref) async {
   final current = ref.read(authRepositoryProvider).currentUser;
   if (current != null) return current;
@@ -235,6 +253,7 @@ class OrderActionController extends AsyncNotifier<void> {
     required Order order,
     required OrderStatus target,
     String? reason,
+    String actorLabel = 'Client',
   }) async {
     state = const AsyncLoading();
     try {
@@ -244,12 +263,36 @@ class OrderActionController extends AsyncNotifier<void> {
             orderId: order.id,
             target: target,
             expectedVersion: order.version,
-            actorLabel: 'Client',
+            actorLabel: actorLabel,
             reason: reason,
           );
       ref
         ..invalidate(ordersProvider)
-        ..invalidate(orderProvider(order.id));
+        ..invalidate(orderProvider(order.id))
+        ..invalidate(merchantOrdersProvider)
+        ..invalidate(merchantStockProvider);
+      state = const AsyncData(null);
+      return updated;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<StockItem> adjustStock({
+    required String variantId,
+    required int stockOnHand,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      final updated = await ref
+          .read(orderRepositoryProvider)
+          .adjustStock(
+            shopId: await ref.read(merchantShopIdProvider.future),
+            variantId: variantId,
+            stockOnHand: stockOnHand,
+          );
+      ref.invalidate(merchantStockProvider);
       state = const AsyncData(null);
       return updated;
     } catch (error, stackTrace) {

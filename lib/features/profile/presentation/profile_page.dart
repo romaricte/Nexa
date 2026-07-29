@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../app/config/app_config.dart';
@@ -102,6 +103,41 @@ class ProfilePage extends ConsumerWidget {
                     ),
                     const SizedBox(height: NexaSpacing.sm),
                     Text('Environnement : ${config.label}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: NexaSpacing.md),
+              NexaCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Espaces professionnels',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: NexaSpacing.sm),
+                    const Text(
+                      'Testez les parcours commerçant et livreur dans '
+                      'l’environnement de démonstration.',
+                    ),
+                    const SizedBox(height: NexaSpacing.md),
+                    Wrap(
+                      spacing: NexaSpacing.sm,
+                      runSpacing: NexaSpacing.sm,
+                      children: [
+                        NexaButton(
+                          label: 'Espace commerçant',
+                          icon: Icons.storefront_outlined,
+                          onPressed: () => context.go('/merchant'),
+                        ),
+                        NexaButton(
+                          label: 'Espace livreur',
+                          icon: Icons.delivery_dining_outlined,
+                          style: NexaButtonStyle.secondary,
+                          onPressed: () => context.go('/courier'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

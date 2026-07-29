@@ -128,6 +128,111 @@ void main() {
     expect(cancelled.version, order.version + 1);
     expect(cancelled.events, hasLength(2));
   });
+
+  test('le paiement simulé couvre succès, refus et expiration', () async {
+    Future<Order> create(String key) async {
+      final quote = await repository.createQuote(
+        cart: _cart(),
+        userId: 'user-1',
+        fulfillmentType: FulfillmentType.pickup,
+      );
+      return repository.createOrder(
+        quote: quote,
+        userId: 'user-1',
+        idempotencyKey: key,
+      );
+    }
+
+    final successful = await create('payment-success');
+    final paid = await repository.simulatePayment(
+      orderId: successful.id,
+      scenario: PaymentScenario.success,
+      idempotencyKey: 'attempt-success',
+    );
+    expect(paid.status, OrderStatus.confirmed);
+    expect(paid.payment?.status, PaymentStatus.captured);
+
+    final replay = await repository.simulatePayment(
+      orderId: successful.id,
+      scenario: PaymentScenario.refused,
+      idempotencyKey: 'attempt-success',
+    );
+    expect(replay, paid);
+
+    final refused = await create('payment-refused');
+    final failed = await repository.simulatePayment(
+      orderId: refused.id,
+      scenario: PaymentScenario.refused,
+      idempotencyKey: 'attempt-refused',
+    );
+    expect(failed.status, OrderStatus.paymentFailed);
+    expect(failed.payment?.status, PaymentStatus.refused);
+
+    final expired = await create('payment-expired');
+    final timedOut = await repository.simulatePayment(
+      orderId: expired.id,
+      scenario: PaymentScenario.expired,
+      idempotencyKey: 'attempt-expired',
+    );
+    expect(timedOut.status, OrderStatus.paymentFailed);
+    expect(timedOut.payment?.status, PaymentStatus.expired);
+  });
+
+  test('le commerçant traite la file et protège le stock réservé', () async {
+    final quote = await repository.createQuote(
+      cart: _cart(quantity: 2),
+      userId: 'user-1',
+      fulfillmentType: FulfillmentType.pickup,
+    );
+    var order = await repository.createOrder(
+      quote: quote,
+      userId: 'user-1',
+      idempotencyKey: 'merchant-flow',
+    );
+    order = await repository.simulatePayment(
+      orderId: order.id,
+      scenario: PaymentScenario.success,
+      idempotencyKey: 'merchant-payment',
+    );
+
+    final queue = await repository.getMerchantOrders(order.shopId);
+    expect(queue.single.status, OrderStatus.confirmed);
+
+    order = await repository.transitionOrder(
+      orderId: order.id,
+      target: OrderStatus.accepted,
+      expectedVersion: order.version,
+      actorLabel: 'Boutique',
+    );
+    order = await repository.transitionOrder(
+      orderId: order.id,
+      target: OrderStatus.preparing,
+      expectedVersion: order.version,
+      actorLabel: 'Boutique',
+    );
+    order = await repository.transitionOrder(
+      orderId: order.id,
+      target: OrderStatus.readyForPickup,
+      expectedVersion: order.version,
+      actorLabel: 'Boutique',
+    );
+    expect(order.status, OrderStatus.readyForPickup);
+
+    final stock = await repository.getStock(order.shopId);
+    final item = stock.firstWhere(
+      (item) => item.variantId == order.lines.first.variantId,
+    );
+    expect(item.stockOnHand, 32);
+    expect(item.stockAvailable, 32);
+    await expectLater(
+      repository.adjustStock(
+        shopId: order.shopId,
+        variantId: item.variantId,
+        stockOnHand: -1,
+      ),
+      throwsA(isA<CheckoutFailure>()),
+    );
+  });
 }
 
 Cart _cart({int quantity = 1}) {

@@ -76,10 +76,25 @@ class OrderLocalStore {
         .toUtc()
         .toIso8601String(),
     'idempotencyKey': order.idempotencyKey,
+    'payment': switch (order.payment) {
+      final payment? => {
+        'id': payment.id,
+        'status': payment.status.name,
+        'amountMinor': payment.amountMinor,
+        'idempotencyKey': payment.idempotencyKey,
+        'createdAt': payment.createdAt.toUtc().toIso8601String(),
+        'updatedAt': payment.updatedAt.toUtc().toIso8601String(),
+        'failureReason': payment.failureReason,
+      },
+      null => null,
+    },
   };
 
   Order _orderFromJson(Map<String, dynamic> json) {
     final totals = Map<String, dynamic>.from(json['totals'] as Map);
+    final payment = json['payment'] == null
+        ? null
+        : Map<String, dynamic>.from(json['payment'] as Map);
     return Order(
       id: json['id'] as String,
       publicNumber: json['publicNumber'] as String,
@@ -128,6 +143,17 @@ class OrderLocalStore {
         json['reservationExpiresAt'] as String,
       ).toUtc(),
       idempotencyKey: json['idempotencyKey'] as String,
+      payment: payment == null
+          ? null
+          : PaymentAttempt(
+              id: payment['id'] as String,
+              status: PaymentStatus.values.byName(payment['status'] as String),
+              amountMinor: payment['amountMinor'] as int,
+              idempotencyKey: payment['idempotencyKey'] as String,
+              createdAt: DateTime.parse(payment['createdAt'] as String).toUtc(),
+              updatedAt: DateTime.parse(payment['updatedAt'] as String).toUtc(),
+              failureReason: payment['failureReason'] as String?,
+            ),
     );
   }
 }

@@ -36,7 +36,7 @@ select policies_are(
 select policies_are(
   'public',
   'orders',
-  array['orders_participant_read'],
+  array['orders_courier_offer_read', 'orders_participant_read'],
   'orders are readable only by participants'
 );
 

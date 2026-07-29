@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../../cart/domain/cart_models.dart';
+import '../../catalog/data/demo_catalog_data_source.dart';
 import '../../profile/domain/user_profile.dart';
 import '../domain/order_models.dart';
 import '../domain/order_repository.dart';
@@ -11,6 +14,8 @@ class DemoOrderRepository implements OrderRepository {
   final OrderLocalStore _local;
   final DateTime Function() _clock;
   var _sequence = 0;
+  final _ordersChanged = StreamController<void>.broadcast();
+  final Map<String, int> _stockOverrides = {};
 
   @override
   Future<CheckoutQuote> createQuote({
@@ -80,7 +85,15 @@ class DemoOrderRepository implements OrderRepository {
           .expand((order) => order.lines)
           .where((line) => line.variantId == item.variant.id)
           .fold(0, (total, line) => total + line.quantity);
-      final available = item.variant.stockAvailable - alreadyReserved;
+      final alreadySold = orders
+          .where((order) => _consumesStock(order.status))
+          .expand((order) => order.lines)
+          .where((line) => line.variantId == item.variant.id)
+          .fold(0, (total, line) => total + line.quantity);
+      final stockOnHand =
+          _stockOverrides[item.variant.id] ??
+          item.variant.stockAvailable - alreadySold;
+      final available = stockOnHand - alreadyReserved;
       if (item.quantity > available) {
         throw CheckoutFailure(
           'Stock insuffisant pour ${item.product.name} : '
@@ -127,7 +140,78 @@ class DemoOrderRepository implements OrderRepository {
       idempotencyKey: idempotencyKey,
     );
     await _local.writeOrders([order, ...orders]);
+    _ordersChanged.add(null);
     return order;
+  }
+
+  @override
+  Future<Order> simulatePayment({
+    required String orderId,
+    required PaymentScenario scenario,
+    required String idempotencyKey,
+  }) async {
+    final orders = await _local.readOrders();
+    final index = orders.indexWhere((order) => order.id == orderId);
+    if (index == -1) throw StateError('Commande introuvable.');
+    final current = orders[index];
+    if (current.payment?.idempotencyKey == idempotencyKey) return current;
+    if (current.status != OrderStatus.awaitingPayment) {
+      throw const PaymentFailure('Cette commande ne peut plus être payée.');
+    }
+
+    final now = _clock().toUtc();
+    final effectiveScenario = current.reservationExpiresAt.isAfter(now)
+        ? scenario
+        : PaymentScenario.expired;
+    final paymentStatus = switch (effectiveScenario) {
+      PaymentScenario.success => PaymentStatus.captured,
+      PaymentScenario.refused => PaymentStatus.refused,
+      PaymentScenario.expired => PaymentStatus.expired,
+    };
+    final target = effectiveScenario == PaymentScenario.success
+        ? OrderStatus.confirmed
+        : OrderStatus.paymentFailed;
+    final reason = switch (effectiveScenario) {
+      PaymentScenario.success => null,
+      PaymentScenario.refused => 'Paiement simulé refusé',
+      PaymentScenario.expired => 'Délai de paiement expiré',
+    };
+    final payment = PaymentAttempt(
+      id: _newToken('payment'),
+      status: paymentStatus,
+      amountMinor: current.totals.totalMinor,
+      idempotencyKey: idempotencyKey,
+      createdAt: now,
+      updatedAt: now,
+      failureReason: reason,
+    );
+    final event = OrderStatusEvent(
+      id: _newToken('event'),
+      fromStatus: current.status,
+      toStatus: target,
+      actorLabel: 'Paiement simulé',
+      createdAt: now,
+      reason: reason,
+    );
+    final updated = current.copyWith(
+      status: target,
+      payment: payment,
+      events: [...current.events, event],
+      version: current.version + 1,
+      updatedAt: now,
+    );
+    if (effectiveScenario == PaymentScenario.success) {
+      for (final line in current.lines) {
+        final overridden = _stockOverrides[line.variantId];
+        if (overridden != null) {
+          _stockOverrides[line.variantId] = overridden - line.quantity;
+        }
+      }
+    }
+    orders[index] = updated;
+    await _local.writeOrders(orders);
+    _ordersChanged.add(null);
+    return updated;
   }
 
   @override
@@ -145,6 +229,112 @@ class DemoOrderRepository implements OrderRepository {
             .toList()
           ..sort((left, right) => right.createdAt.compareTo(left.createdAt));
     return orders;
+  }
+
+  @override
+  Future<List<Order>> getMerchantOrders(String shopId) async {
+    final orders =
+        (await _local.readOrders())
+            .where((order) => order.shopId == shopId)
+            .toList()
+          ..sort((left, right) => right.createdAt.compareTo(left.createdAt));
+    return orders;
+  }
+
+  @override
+  Future<List<String>> getManagedShopIds() async {
+    return DemoCatalogDataSource.shops.map((shop) => shop.id).toList();
+  }
+
+  @override
+  Stream<List<Order>> watchMerchantOrders(String shopId) async* {
+    yield await getMerchantOrders(shopId);
+    await for (final _ in _ordersChanged.stream) {
+      yield await getMerchantOrders(shopId);
+    }
+  }
+
+  @override
+  Future<List<Order>> getReadyDeliveryOrders() async {
+    return (await _local.readOrders())
+        .where(
+          (order) =>
+              order.fulfillmentType == FulfillmentType.delivery &&
+              order.status == OrderStatus.readyForPickup,
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<StockItem>> getStock(String shopId) async {
+    final orders = await _local.readOrders();
+    final now = _clock().toUtc();
+    final reservations = <String, int>{};
+    final sold = <String, int>{};
+    for (final order in orders.where(
+      (order) =>
+          order.shopId == shopId &&
+          order.status == OrderStatus.awaitingPayment &&
+          order.reservationExpiresAt.isAfter(now),
+    )) {
+      for (final line in order.lines) {
+        reservations.update(
+          line.variantId,
+          (value) => value + line.quantity,
+          ifAbsent: () => line.quantity,
+        );
+      }
+    }
+    for (final order in orders.where(
+      (order) => order.shopId == shopId && _consumesStock(order.status),
+    )) {
+      for (final line in order.lines) {
+        sold.update(
+          line.variantId,
+          (value) => value + line.quantity,
+          ifAbsent: () => line.quantity,
+        );
+      }
+    }
+    final products = DemoCatalogDataSource.products.where(
+      (product) => product.shopId == shopId,
+    );
+    return [
+      for (final product in products)
+        for (final variant in product.variants)
+          StockItem(
+            variantId: variant.id,
+            productName: product.name,
+            variantName: variant.name,
+            sku: variant.sku,
+            stockOnHand:
+                _stockOverrides[variant.id] ??
+                variant.stockAvailable - (sold[variant.id] ?? 0),
+            stockReserved: reservations[variant.id] ?? 0,
+          ),
+    ];
+  }
+
+  @override
+  Future<StockItem> adjustStock({
+    required String shopId,
+    required String variantId,
+    required int stockOnHand,
+  }) async {
+    if (stockOnHand < 0) {
+      throw const CheckoutFailure('Le stock ne peut pas être négatif.');
+    }
+    final current = (await getStock(
+      shopId,
+    )).firstWhere((item) => item.variantId == variantId);
+    if (stockOnHand < current.stockReserved) {
+      throw CheckoutFailure(
+        'Le stock physique ne peut pas être inférieur aux '
+        '${current.stockReserved} unité(s) réservée(s).',
+      );
+    }
+    _stockOverrides[variantId] = stockOnHand;
+    return current.copyWith(stockOnHand: stockOnHand);
   }
 
   @override
@@ -184,6 +374,7 @@ class DemoOrderRepository implements OrderRepository {
     );
     orders[index] = updated;
     await _local.writeOrders(orders);
+    _ordersChanged.add(null);
     return updated;
   }
 
@@ -191,6 +382,14 @@ class DemoOrderRepository implements OrderRepository {
     _sequence++;
     return 'demo-$prefix-${_clock().toUtc().microsecondsSinceEpoch}-$_sequence';
   }
+
+  bool _consumesStock(OrderStatus status) => !{
+    OrderStatus.draft,
+    OrderStatus.awaitingPayment,
+    OrderStatus.paymentFailed,
+    OrderStatus.cancelled,
+    OrderStatus.rejected,
+  }.contains(status);
 
   String _publicNumber(DateTime now, int sequence) {
     final value = (now.microsecondsSinceEpoch + sequence)

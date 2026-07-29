@@ -109,7 +109,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Future<void> _submit(BuildContext context) async {
     try {
       final order = await ref.read(checkoutProvider.notifier).placeOrder();
-      if (context.mounted) context.go('/orders/${order.id}');
+      if (context.mounted) context.go('/orders/${order.id}/payment');
     } on Object catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
@@ -276,7 +276,9 @@ class _QuoteSummary extends StatelessWidget {
         ),
         const SizedBox(height: NexaSpacing.lg),
         NexaButton(
-          label: isSubmitting ? 'Création en cours…' : 'Confirmer la commande',
+          label: isSubmitting
+              ? 'Création en cours…'
+              : 'Continuer vers le paiement',
           icon: Icons.lock_outline,
           expand: true,
           onPressed: quote.canSubmit && !isSubmitting ? onSubmit : null,

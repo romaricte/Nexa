@@ -11,10 +11,13 @@ import '../../features/auth/presentation/register_page.dart';
 import '../../features/cart/presentation/cart_page.dart';
 import '../../features/catalog/presentation/product_page.dart';
 import '../../features/catalog/presentation/shop_page.dart';
+import '../../features/delivery/presentation/courier_page.dart';
 import '../../features/home/presentation/home_page.dart';
 import '../../features/orders/presentation/checkout_page.dart';
+import '../../features/orders/presentation/merchant_page.dart';
 import '../../features/orders/presentation/order_detail_page.dart';
 import '../../features/orders/presentation/orders_page.dart';
+import '../../features/orders/presentation/payment_page.dart';
 import '../../features/profile/presentation/profile_page.dart';
 import '../../features/search/presentation/search_page.dart';
 import '../config/app_config.dart';
@@ -25,6 +28,8 @@ abstract final class AppRoutes {
   static const cart = '/cart';
   static const checkout = '/checkout';
   static const orders = '/orders';
+  static const merchant = '/merchant';
+  static const courier = '/courier';
   static const profile = '/profile';
   static const login = '/login';
   static const register = '/register';
@@ -47,6 +52,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path == AppRoutes.checkout ||
           path == AppRoutes.profile ||
           path == AppRoutes.orders ||
+          path == AppRoutes.merchant ||
+          path == AppRoutes.courier ||
           path.startsWith('${AppRoutes.orders}/');
       final isAuthenticationRoute =
           path == AppRoutes.login || path == AppRoutes.register;
@@ -86,6 +93,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.checkout,
         name: 'checkout',
         builder: (context, state) => const CheckoutPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.merchant,
+        name: 'merchant',
+        builder: (context, state) => const MerchantPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.courier,
+        name: 'courier',
+        builder: (context, state) => const CourierPage(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -147,6 +164,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => OrderDetailPage(
                       orderId: state.pathParameters['orderId']!,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'payment',
+                        name: 'payment',
+                        builder: (context, state) => PaymentPage(
+                          orderId: state.pathParameters['orderId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

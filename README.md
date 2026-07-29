@@ -6,7 +6,7 @@ maintenable, testable et multi-plateforme.
 
 ## État actuel
 
-Les Sprints 1 à 6 fournissent :
+Les Sprints 1 à 8 fournissent :
 
 - une architecture `app/core/design_system/features` ;
 - Riverpod et sa génération de code ;
@@ -36,6 +36,10 @@ Les Sprints 1 à 6 fournissent :
 - un checkout avec retrait, livraison, adresses et devis serveur ;
 - des commandes idempotentes avec réservation temporaire du stock ;
 - un historique détaillé et une chronologie pilotée par machine à états.
+- un paiement simulé avec succès, refus et expiration ;
+- une file commerçant temps réel, la préparation et un stock ajustable ;
+- un profil livreur, des offres expirantes et une mission guidée ;
+- une carte de suivi, un PIN de livraison et les modes batterie/réseau dégradés.
 
 Le détail pédagogique est dans
 [`docs/sprint-1-fondation.md`](docs/sprint-1-fondation.md) et
@@ -43,7 +47,9 @@ Le détail pédagogique est dans
 [`docs/sprint-3-catalogue.md`](docs/sprint-3-catalogue.md) et
 [`docs/sprint-4-recherche-favoris.md`](docs/sprint-4-recherche-favoris.md),
 [`docs/sprint-5-panier.md`](docs/sprint-5-panier.md) et
-[`docs/sprint-6-checkout-commandes.md`](docs/sprint-6-checkout-commandes.md).
+[`docs/sprint-6-checkout-commandes.md`](docs/sprint-6-checkout-commandes.md),
+[`docs/sprint-7-paiement-commercant.md`](docs/sprint-7-paiement-commercant.md)
+et [`docs/sprint-8-livraison.md`](docs/sprint-8-livraison.md).
 
 ## Lancer Nexa
 

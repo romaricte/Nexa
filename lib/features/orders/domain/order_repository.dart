@@ -20,6 +20,28 @@ abstract interface class OrderRepository {
 
   Future<Order> getOrder(String orderId);
 
+  Future<Order> simulatePayment({
+    required String orderId,
+    required PaymentScenario scenario,
+    required String idempotencyKey,
+  });
+
+  Future<List<Order>> getMerchantOrders(String shopId);
+
+  Stream<List<Order>> watchMerchantOrders(String shopId);
+
+  Future<List<String>> getManagedShopIds();
+
+  Future<List<Order>> getReadyDeliveryOrders();
+
+  Future<List<StockItem>> getStock(String shopId);
+
+  Future<StockItem> adjustStock({
+    required String shopId,
+    required String variantId,
+    required int stockOnHand,
+  });
+
   Future<Order> transitionOrder({
     required String orderId,
     required OrderStatus target,

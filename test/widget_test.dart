@@ -126,12 +126,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Devis final'), findsOneWidget);
-    await tester.ensureVisible(find.text('Confirmer la commande'));
-    await tester.tap(find.text('Confirmer la commande'));
+    await tester.ensureVisible(find.text('Continuer vers le paiement'));
+    await tester.tap(find.text('Continuer vers le paiement'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Paiement simulé'), findsOneWidget);
+    expect(find.text('Scénario de test'), findsOneWidget);
+    await tester.ensureVisible(find.text('Lancer le paiement'));
+    await tester.tap(find.text('Lancer le paiement'));
     await tester.pumpAndSettle();
 
     expect(find.text('Chronologie'), findsOneWidget);
-    expect(find.text('En attente de paiement'), findsWidgets);
-    expect(find.textContaining('Stock réservé jusqu’à'), findsOneWidget);
+    expect(find.text('Confirmée'), findsWidgets);
+    expect(find.text('Payé'), findsOneWidget);
   });
 }

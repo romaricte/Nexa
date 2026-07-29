@@ -17,7 +17,8 @@ class SupabaseOrderRepository implements OrderRepository {
       'reservation_expires_at,idempotency_key,shops(name),'
       'order_items(variant_id,product_name,variant_name,sku,quantity,'
       'unit_price_minor),order_status_events(id,from_status,to_status,'
-      'actor_label,reason,created_at)';
+      'actor_label,reason,created_at),payments(id,status,amount_minor,'
+      'idempotency_key,failure_reason,created_at,updated_at)';
 
   @override
   Future<CheckoutQuote> createQuote({
@@ -105,6 +106,118 @@ class SupabaseOrderRepository implements OrderRepository {
   }
 
   @override
+  Future<Order> simulatePayment({
+    required String orderId,
+    required PaymentScenario scenario,
+    required String idempotencyKey,
+  }) async {
+    await _client.rpc<void>(
+      'simulate_payment',
+      params: {
+        'p_order_id': orderId,
+        'p_scenario': scenario.name,
+        'p_idempotency_key': idempotencyKey,
+      },
+    );
+    return getOrder(orderId);
+  }
+
+  @override
+  Future<List<Order>> getMerchantOrders(String shopId) async {
+    final rows = await _client
+        .from('orders')
+        .select(_orderColumns)
+        .eq('shop_id', shopId)
+        .order('created_at', ascending: false);
+    return rows.map(_mapOrder).toList();
+  }
+
+  @override
+  Future<List<String>> getManagedShopIds() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .from('shop_members')
+        .select('shop_id')
+        .eq('user_id', userId);
+    return rows.map((row) => row['shop_id'] as String).toList();
+  }
+
+  @override
+  Stream<List<Order>> watchMerchantOrders(String shopId) async* {
+    yield await getMerchantOrders(shopId);
+    await for (final _
+        in _client
+            .from('orders')
+            .stream(primaryKey: ['id'])
+            .eq('shop_id', shopId)) {
+      yield await getMerchantOrders(shopId);
+    }
+  }
+
+  @override
+  Future<List<Order>> getReadyDeliveryOrders() async {
+    final rows = await _client
+        .from('orders')
+        .select(_orderColumns)
+        .eq('fulfillment_type', 'delivery')
+        .eq('status', 'ready_for_pickup')
+        .order('created_at');
+    return rows.map(_mapOrder).toList();
+  }
+
+  @override
+  Future<List<StockItem>> getStock(String shopId) async {
+    final rows = await _client
+        .from('product_variants')
+        .select(
+          'id,name,sku,stock_available,products!inner(name,shop_id),'
+          'stock_reservations(quantity,status)',
+        )
+        .eq('products.shop_id', shopId)
+        .eq('stock_reservations.status', 'active');
+    return rows.map((row) {
+      final product = row['products'] as Map<String, dynamic>;
+      final reservations =
+          (row['stock_reservations'] as List<dynamic>? ?? const []).fold<int>(
+            0,
+            (total, raw) =>
+                total +
+                (Map<String, dynamic>.from(raw as Map)['quantity'] as num)
+                    .toInt(),
+          );
+      final available = (row['stock_available'] as num).toInt();
+      return StockItem(
+        variantId: row['id'] as String,
+        productName: product['name'] as String,
+        variantName: row['name'] as String,
+        sku: row['sku'] as String,
+        stockOnHand: available + reservations,
+        stockReserved: reservations,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<StockItem> adjustStock({
+    required String shopId,
+    required String variantId,
+    required int stockOnHand,
+  }) async {
+    await _client.rpc<void>(
+      'adjust_stock',
+      params: {
+        'p_shop_id': shopId,
+        'p_variant_id': variantId,
+        'p_stock_on_hand': stockOnHand,
+      },
+    );
+    return (await getStock(
+      shopId,
+    )).firstWhere((item) => item.variantId == variantId);
+  }
+
+  @override
   Future<Order> transitionOrder({
     required String orderId,
     required OrderStatus target,
@@ -141,6 +254,10 @@ class SupabaseOrderRepository implements OrderRepository {
             );
           }).toList()
           ..sort((left, right) => left.createdAt.compareTo(right.createdAt));
+    final payments = row['payments'] as List<dynamic>? ?? const [];
+    final payment = payments.isEmpty
+        ? null
+        : Map<String, dynamic>.from(payments.first as Map);
     return Order(
       id: row['id'] as String,
       publicNumber: row['public_number'] as String,
@@ -176,6 +293,21 @@ class SupabaseOrderRepository implements OrderRepository {
         row['reservation_expires_at'] as String,
       ).toUtc(),
       idempotencyKey: row['idempotency_key'] as String,
+      payment: payment == null
+          ? null
+          : PaymentAttempt(
+              id: payment['id'] as String,
+              status: _paymentStatusFromJson(payment['status'] as String),
+              amountMinor: (payment['amount_minor'] as num).toInt(),
+              idempotencyKey: payment['idempotency_key'] as String,
+              createdAt: DateTime.parse(
+                payment['created_at'] as String,
+              ).toUtc(),
+              updatedAt: DateTime.parse(
+                payment['updated_at'] as String,
+              ).toUtc(),
+              failureReason: payment['failure_reason'] as String?,
+            ),
     );
   }
 
@@ -207,5 +339,12 @@ class SupabaseOrderRepository implements OrderRepository {
     'picked_up' => OrderStatus.pickedUp,
     'payment_failed' => OrderStatus.paymentFailed,
     _ => OrderStatus.values.byName(value),
+  };
+
+  PaymentStatus _paymentStatusFromJson(String value) => switch (value) {
+    'succeeded' || 'captured' => PaymentStatus.captured,
+    'refused' => PaymentStatus.refused,
+    'expired' => PaymentStatus.expired,
+    _ => PaymentStatus.pending,
   };
 }
