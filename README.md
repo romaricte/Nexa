@@ -6,7 +6,7 @@ maintenable, testable et multi-plateforme.
 
 ## État actuel
 
-Les Sprints 1 à 3 fournissent :
+Les Sprints 1 à 4 fournissent :
 
 - une architecture `app/core/design_system/features` ;
 - Riverpod et sa génération de code ;
@@ -27,11 +27,16 @@ Les Sprints 1 à 3 fournissent :
 - une pagination qui conserve les pages déjà chargées ;
 - un cache SQLite Drift avec repli hors-ligne explicite ;
 - les politiques RLS du catalogue et les index associés.
+- une recherche anti-rebond protégée contre les réponses en retard ;
+- des filtres, tris et une pagination infinie ;
+- un historique local dédupliqué et effaçable ;
+- des favoris persistants accessibles depuis la recherche et les produits.
 
 Le détail pédagogique est dans
 [`docs/sprint-1-fondation.md`](docs/sprint-1-fondation.md) et
 [`docs/sprint-2-identite-profil.md`](docs/sprint-2-identite-profil.md), puis
-[`docs/sprint-3-catalogue.md`](docs/sprint-3-catalogue.md).
+[`docs/sprint-3-catalogue.md`](docs/sprint-3-catalogue.md) et
+[`docs/sprint-4-recherche-favoris.md`](docs/sprint-4-recherche-favoris.md).
 
 ## Lancer Nexa
 

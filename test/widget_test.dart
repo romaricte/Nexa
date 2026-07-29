@@ -1,10 +1,21 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexa/app/app.dart';
 import 'package:nexa/app/config/app_config.dart';
+import 'package:nexa/features/catalog/application/catalog_providers.dart';
+import 'package:nexa/features/catalog/data/catalog_database.dart';
 
 void main() {
+  late CatalogDatabase database;
+
+  setUp(() {
+    database = CatalogDatabase.forTesting(NativeDatabase.memory());
+  });
+
+  tearDown(() => database.close());
+
   testWidgets('affiche les boutiques Nexa sur un écran compact', (
     tester,
   ) async {
@@ -15,7 +26,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appConfigProvider.overrideWithValue(AppConfig.development)],
+        overrides: [
+          appConfigProvider.overrideWithValue(AppConfig.development),
+          catalogDatabaseProvider.overrideWithValue(database),
+        ],
         child: const NexaApp(),
       ),
     );
@@ -53,7 +67,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appConfigProvider.overrideWithValue(AppConfig.development)],
+        overrides: [
+          appConfigProvider.overrideWithValue(AppConfig.development),
+          catalogDatabaseProvider.overrideWithValue(database),
+        ],
         child: const NexaApp(),
       ),
     );

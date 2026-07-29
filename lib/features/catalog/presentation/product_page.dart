@@ -7,6 +7,7 @@ import '../../../design_system/components/nexa_button.dart';
 import '../../../design_system/components/nexa_card.dart';
 import '../../../design_system/components/nexa_status_badge.dart';
 import '../../../design_system/tokens/nexa_spacing.dart';
+import '../../search/application/search_providers.dart';
 import '../application/catalog_providers.dart';
 import '../domain/catalog_models.dart';
 import 'catalog_artwork.dart';
@@ -26,8 +27,21 @@ class _ProductPageState extends ConsumerState<ProductPage> {
   @override
   Widget build(BuildContext context) {
     final product = ref.watch(productProvider(widget.productId));
+    final preferences = ref.watch(searchPreferencesProvider);
+    final isFavorite = preferences.value?.isFavorite(widget.productId) ?? false;
     return NexaPageScaffold(
       title: 'Détail du produit',
+      actions: [
+        IconButton(
+          tooltip: isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+          onPressed: preferences.isLoading
+              ? null
+              : () => ref
+                    .read(searchPreferencesProvider.notifier)
+                    .toggleFavorite(widget.productId),
+          icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
+        ),
+      ],
       body: AsyncValueView(
         value: product,
         onRetry: () => ref.invalidate(productProvider(widget.productId)),
